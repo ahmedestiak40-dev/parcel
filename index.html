@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>PMDS — Single-file Enhanced</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{--accent:#ff6f61;--muted:#666;--card:#ffffffcc}
+    body{font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:18px;background:linear-gradient(135deg,#ff9a9e,#fad0c4);min-height:100vh}
+    .wrap{max-width:1100px;margin:0 auto}
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.12);margin-bottom:14px}
+    h1,h2{margin:6px 0;color:#222;text-align:left}
+    .center{text-align:center}
+    input,select,textarea,button{font-size:14px;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #ddd;width:100%;box-sizing:border-box}
+    button{background:var(--accent);color:#fff;border:none;cursor:pointer}
+    .muted{color:var(--muted);font-size:13px}
+    .flex{display:flex;gap:12px;align-items:center}
+    .gap{height:10px}
+    table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left;font-size:13px}
+    th{background:var(--accent);color:#fff}
+    .small{width:auto;padding:6px 10px;font-size:13px;border-radius:8px}
+    .pill{display:inline-block;padding:6px 10px;border-radius:20px;color:#fff;font-weight:700}
+    .pending{background:#f39c12}.intransit{background:#3498db}.delivered{background:#2ecc71}.failed{background:#e74c3c}
+    .btn-ghost{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+    .row{display:flex;gap:12px}
+    .col{flex:1}
+    .sidebar{min-width:220px;background:#fff;padding:12px;border-radius:10px}
+    .layout{display:flex;gap:12px}
+    .notifications{max-height:160px;overflow:auto}
+    .hidden{display:none}
+    canvas{border:1px dashed #ccc;border-radius:8px}
+    .danger{color:#b00020}
+    .small-text{font-size:12px;color:#444}
+    .file{display:block}
+    @media(max-width:900px){.layout{flex-direction:column}.sidebar{min-width:auto}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="authCard" class="card">
+      <div style="display:flex;gap:10px;justify-content:center">
+        <button id="showLoginBtn" class="btn-ghost small">Login</button>
+        <button id="showRegisterBtn" class="btn-ghost small">Register</button>
+      </div>
+
+      <!-- LOGIN -->
+      <div id="loginSection" style="margin-top:12px">
+        <h2>🔐 Login</h2>
+        <div class="muted">Login with username OR mobile OR email</div>
+        <input id="loginId" placeholder="Username / Mobile / Email" />
+        <input id="loginPass" type="password" placeholder="Password" />
+        <div style="display:flex;gap:8px">
+          <button id="loginBtn">Login</button>
+          <button id="forgotBtn" class="btn-ghost small">Forgot?</button>
+        </div>
+        <div id="loginError" class="danger small-text" style="display:none"></div>
+      </div>
+
+      <!-- REGISTER -->
+      <div id="registerSection" class="hidden">
+        <h2>📝 Register</h2>
+        <div class="muted">Create Admin or Staff account</div>
+        <div class="row">
+          <div class="col">
+            <input id="regName" placeholder="Full Name" />
+            <input id="regUser" placeholder="Username (min 3 chars)" />
+            <input id="regMobile" placeholder="Mobile number" />
+            <input id="regEmail" placeholder="Email" />
+          </div>
+          <div class="col">
+            <input id="regAddr" placeholder="Address" />
+            <input id="regNID" placeholder="NID (optional)" />
+            <select id="regRole"><option>Staff</option><option>Admin</option></select>
+            <input id="regPass1" type="password" placeholder="Password (4-16 chars)" />
+            <input id="regPass2" type="password" placeholder="Confirm password" />
+          </div>
+        </div>
+        <div class="row">
+          <button id="registerBtn">Create Account</button>
+          <button id="demoAdminBtn" class="btn-ghost">Create Demo Admin</button>
+        </div>
+        <div id="registerError" class="danger small-text" style="display:none"></div>
+      </div>
+
+      <!-- OTP recovery (simulated) -->
+      <div id="otpSection" class="hidden" style="margin-top:14px">
+        <h3>Password recovery — OTP (simulated)</h3>
+        <div class="muted">Enter your username / mobile / email to request OTP</div>
+        <input id="otpId" placeholder="Username / Mobile / Email" />
+        <div style="display:flex;gap:8px">
+          <button id="requestOtpBtn">Request OTP</button>
+          <button id="verifyOtpShowBtn" class="btn-ghost">Verify OTP</button>
+        </div>
+        <div id="otpMessage" class="small-text" style="display:none"></div>
+      </div>
+
+      <div id="otpVerifySection" class="hidden" style="margin-top:12px">
+        <h4>Enter OTP (simulated)</h4>
+        <input id="otpInput" placeholder="Enter OTP shown above" />
+        <input id="newPass" type="password" placeholder="New password" />
+        <button id="confirmOtpBtn">Set New Password</button>
+        <div id="otpError" class="danger small-text" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="appCard" class="card hidden">
+      <div class="layout">
+        <div class="sidebar">
+          <h2>📦 PMDS</h2>
+          <div class="muted">User: <strong id="currentUserDisplay"></strong></div>
+          <div class="muted" id="currentRoleDisplay"></div>
+          <div style="margin-top:8px">
+            <button id="logoutBtn" class="small">Logout</button>
+            <button id="profileBtn" class="btn-ghost small">Profile</button>
+          </div>
+          <hr/>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button id="nav_dashboard" class="btn-ghost small">Dashboard</button>
+            <button id="nav_parcels" class="btn-ghost small">Parcels</button>
+            <button id="nav_create" class="btn-ghost small">Create Parcel</button>
+            <button id="nav_assign" class="btn-ghost small">Assign Parcels</button>
+            <button id="nav_accounting" class="btn-ghost small">Accounting</button>
+            <button id="nav_notifications" class="btn-ghost small">Notifications <span id="notifCount" class="small-text"></span></button>
+            <button id="nav_users" class="btn-ghost small hidden">Manage Users</button>
+          </div>
+
+          <hr/>
+          <div>
+            <h4 class="small-text">Quick Search</h4>
+            <input id="quickSearch" placeholder="ID or Recipient" />
+            <button id="quickSearchBtn" class="small">Search</button>
+            <button id="quickResetBtn" class="small btn-ghost">Reset</button>
+          </div>
+
+          <hr/>
+          <div>
+            <h4 class="small-text">Notifications</h4>
+            <div class="notifications" id="notificationList"></div>
+            <button id="markAllSeen" class="btn-ghost small">Mark all seen</button>
+          </div>
+        </div>
+
+        <div style="flex:1">
+          <!-- Dashboard -->
+          <div id="view_dashboard" class="card hidden">
+            <h1>Dashboard</h1>
+            <div class="row">
+              <div class="card col">
+                <h3>Overview</h3>
+                <div id="dashCounts" class="muted small-text"></div>
+              </div>
+              <div class="card col">
+                <h3>COD Summary</h3>
+                <div id="dashCOD" class="muted small-text"></div>
+              </div>
+            </div>
+            <div class="gap"></div>
+            <div class="card">
+              <h3>Latest Parcels</h3>
+              <table id="dashTable"><thead><tr><th>ID</th><th>To</th><th>Status</th><th>Assigned</th></tr></thead><tbody></tbody></table>
+            </div>
+          </div>
+
+          <!-- Parcels List -->
+          <div id="view_parcels" class="card hidden">
+            <h1>Parcels</h1>
+            <div class="flex">
+              <input id="searchInput" placeholder="Search by ID / Recipient" />
+              <button id="searchBtn" class="small">Search</button>
+              <button id="resetBtn" class="small btn-ghost">Reset</button>
+            </div>
+            <table id="parcelTable" style="margin-top:8px"><thead><tr><th>Parcel ID</th><th>Recipient</th><th>Type</th><th>Cost</th><th>Status</th><th>Assigned</th><th>Actions</th></tr></thead><tbody></tbody></table>
+          </div>
+
+          <!-- Create Parcel -->
+          <div id="view_create" class="card hidden">
+            <h1>Create Parcel</h1>
+            <form id="parcelForm">
+              <div class="row">
+                <div class="col">
+                  <input id="parcelId" placeholder="Parcel ID (auto if blank)" />
+                  <input id="senderName" placeholder="Sender Name" />
+                  <input id="senderContact" placeholder="Sender Contact" />
+                  <input id="receiverName" placeholder="Receiver Name" />
+                  <input id="receiverContact" placeholder="Receiver Contact" />
+                </div>
+                <div class="col">
+                  <input id="address" placeholder="Delivery Address" />
+                  <select id="parcelType">
+                    <option value="Normal">Normal</option>
+                    <option value="Fragile">Fragile (+charge)</option>
+                    <option value="Urgent">Urgent (+charge)</option>
+                    <option value="Document">Document</option>
+                  </select>
+                  <input id="weight" type="number" min="0" step="0.1" placeholder="Weight (kg)" />
+                  <div class="row">
+                    <input id="codAmount" type="number" min="0" step="0.01" placeholder="COD amount (0 if none)" />
+                    <button id="calcCost" type="button" class="small">Calc Cost</button>
+                  </div>
+                  <input id="calcResult" readonly placeholder="Calculated cost will appear here" />
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:6px">
+                <button type="submit">Add Parcel</button>
+                <button id="createReset" type="button" class="btn-ghost small">Reset</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Assign Parcels (Admin / Manager) -->
+          <div id="view_assign" class="card hidden">
+            <h1>Assign Parcels</h1>
+            <div class="muted">Assign unassigned parcels to staff</div>
+            <table id="assignTable"><thead><tr><th>Parcel ID</th><th>To</th><th>Type</th><th>Assigned To</th><th>Action</th></tr></thead><tbody></tbody></table>
+          </div>
+
+          <!-- Accounting -->
+          <div id="view_accounting" class="card hidden">
+            <h1>Accounting</h1>
+            <div class="row">
+              <div class="col card">
+                <h3>Transactions</h3>
+                <table id="transTable"><thead><tr><th>Txn ID</th><th>Parcel</th><th>Type</th><th>Amount</th><th>Date</th></tr></thead><tbody></tbody></table>
+              </div>
+              <div class="col card">
+                <h3>Expenses</h3>
+                <input id="expDesc" placeholder="Expense description" />
+                <input id="expAmount" type="number" placeholder="Amount" />
+                <button id="addExpenseBtn">Add Expense</button>
+                <table id="expTable"><thead><tr><th>Desc</th><th>Amount</th><th>Date</th></tr></thead><tbody></tbody></table>
+              </div>
+            </div>
+            <div class="gap"></div>
+            <div class="card">
+              <h3>Reports</h3>
+              <div id="reportArea" class="muted small-text"></div>
+              <button id="genReport" class="small">Generate Report</button>
+            </div>
+          </div>
+
+          <!-- Notifications -->
+          <div id="view_notifications" class="card hidden">
+            <h1>Notifications</h1>
+            <div id="notifView" class="notifications"></div>
+          </div>
+
+          <!-- Manage Users (Admin) -->
+          <div id="view_users" class="card hidden">
+            <h1>Manage Users</h1>
+            <table id="userTable"><thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Mobile</th><th>Email</th><th>Active</th><th>Action</th></tr></thead><tbody></tbody></table>
+            <div class="gap"></div>
+            <div>
+              <h4>Create Staff (quick)</h4>
+              <input id="quickUserName" placeholder="Name" />
+              <input id="quickUserMobile" placeholder="Mobile" />
+              <button id="quickCreateBtn">Create Staff</button>
+            </div>
+          </div>
+
+          <!-- Profile modal -->
+          <div id="view_profile" class="card hidden">
+            <h1>Profile</h1>
+            <div class="row">
+              <div class="col">
+                <input id="profileName" placeholder="Full name" />
+                <input id="profileMobile" placeholder="Mobile" />
+                <input id="profileEmail" placeholder="Email" />
+              </div>
+              <div class="col">
+                <input id="profileAddr" placeholder="Address" />
+                <input id="profileNID" placeholder="NID" />
+                <select id="profileRole"><option>Staff</option><option>Admin</option></select>
+              </div>
+            </div>
+            <div style="margin-top:8px">
+              <button id="saveProfileBtn">Save Profile</button>
+              <button id="changePassBtn" class="btn-ghost small">Change Password</button>
+            </div>
+            <div id="profileMsg" class="small-text" style="display:none"></div>
+          </div>
+
+          <!-- Delivery modal / capture signature area shown inline -->
+          <div id="view_delivery" class="card hidden">
+            <h1>Delivery Actions</h1>
+            <div id="deliveryArea"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* -------------------------
+   Data Layout (localStorage)
+   users: [{id,username,name,mobile,email,addr,nid,role,password,active,attempts,lockedUntil,otp}]
+   parcels: [{parcelId,senderName,senderContact,receiverName,receiverContact,address,type,weight,cost,status,owner,assignedTo,history:[{status,by,at,reason}],cod,deliveryAttempts,signature}]
+   transactions: [{id,parcelId,type,amount,date}]
+   expenses: [{desc,amount,date}]
+   notifications: [{id,from,to,time,type,text,seen}]
+---------------------------*/
+
+/* ---------- Helpers ---------- */
+const uid = (prefix='ID') => prefix + Math.random().toString(36).slice(2,9).toUpperCase();
+const nowISO = () => new Date().toISOString();
+const read = (k) => JSON.parse(localStorage.getItem(k) || 'null');
+const readArr = (k) => JSON.parse(localStorage.getItem(k) || '[]');
+const save = (k,v) => localStorage.setItem(k, JSON.stringify(v));
+const byId = id => document.getElementById(id);
+const show = (el) => el.classList.remove('hidden'), hide=(el)=>el.classList.add('hidden');
+const toast = (txt)=>{alert(txt)}; // simple for now
+
+/* ---------- Initial demo data / utils ---------- */
+if (!localStorage.getItem('pmds_init')) {
+  // create demo admin
+  const users = [{id:'ADM001',username:'admin',name:'Administrator',mobile:'01700000001',email:'admin@example.com',addr:'HQ',nid:'',role:'Admin',password:'admin123',active:true,attempts:0,lockedUntil:null}];
+  save('users',users);
+  save('parcels',[]);
+  save('transactions',[]);
+  save('expenses',[]);
+  save('notifications',[]);
+  localStorage.setItem('pmds_init','1');
+}
+
+/* ---------- Accessors ---------- */
+function getUsers(){ return readArr('users') }
+function saveUsers(u){ save('users', u) }
+function getParcels(){ return readArr('parcels') }
+function saveParcels(p){ save('parcels', p) }
+function getTx(){ return readArr('transactions') }
+function saveTx(t){ save('transactions', t) }
+function getExp(){ return readArr('expenses') }
+function saveExp(e){ save('expenses', e) }
+function getNotifs(){ return readArr('notifications') }
+function saveNotifs(n){ save('notifications', n) }
+
+/* ---------- Elements ---------- */
+const loginSection = byId('loginSection'), registerSection=byId('registerSection'), otpSection=byId('otpSection'), otpVerifySection=byId('otpVerifySection');
+const authCard = byId('authCard'), appCard = byId('appCard');
+const loginId = byId('loginId'), loginPass = byId('loginPass'), loginBtn = byId('loginBtn'), loginError=byId('loginError');
+const showLoginBtn = byId('showLoginBtn'), showRegisterBtn = byId('showRegisterBtn');
+const regUser = byId('regUser'), regPass1 = byId('regPass1'), regPass2 = byId('regPass2'), regRole=byId('regRole'), regName=byId('regName'), regMobile=byId('regMobile'), regEmail=byId('regEmail'), regAddr=byId('regAddr'), regNID=byId('regNID'), registerBtn=byId('registerBtn'), registerError=byId('registerError'), demoAdminBtn=byId('demoAdminBtn');
+const logoutBtn = byId('logoutBtn'), currentUserDisplay = byId('currentUserDisplay'), currentRoleDisplay = byId('currentRoleDisplay');
+const profileBtn = byId('profileBtn'), view_profile=byId('view_profile'), profileName=byId('profileName'), profileMobile=byId('profileMobile'), profileEmail=byId('profileEmail'), profileAddr=byId('profileAddr'), profileNID=byId('profileNID'), profileRole=byId('profileRole'), saveProfileBtn=byId('saveProfileBtn'), profileMsg=byId('profileMsg'), changePassBtn=byId('changePassBtn');
+
+/* Nav */
+const nav_dashboard=byId('nav_dashboard'), nav_parcels=byId('nav_parcels'), nav_create=byId('nav_create'), nav_assign=byId('nav_assign'), nav_accounting=byId('nav_accounting'), nav_notifications=byId('nav_notifications'), nav_users=byId('nav_users');
+
+/* Views */
+const view_dashboard=byId('view_dashboard'), view_parcels=byId('view_parcels'), view_create=byId('view_create'), view_assign=byId('view_assign'), view_accounting=byId('view_accounting'), view_notifications=byId('view_notifications'), view_users=byId('view_users'), view_delivery=byId('view_delivery');
+const parcelTable = byId('parcelTable').querySelector('tbody'), assignTable = byId('assignTable').querySelector('tbody');
+const dashTable = byId('dashTable').querySelector('tbody');
+const dashCounts = byId('dashCounts'), dashCOD = byId('dashCOD'), dashTableEl = byId('dashTable');
+const searchInput = byId('searchInput'), searchBtn = byId('searchBtn'), resetBtn = byId('resetBtn');
+const quickSearch = byId('quickSearch'), quickSearchBtn = byId('quickSearchBtn'), quickResetBtn = byId('quickResetBtn');
+const notificationList = byId('notificationList'), notifCount = byId('notifCount'), notifView = byId('notifView'), markAllSeen=byId('markAllSeen');
+const parcelForm = byId('parcelForm'), calcCostBtn = byId('calcCost'), calcResult = byId('calcResult'), createReset=byId('createReset');
+const assignTableEl = byId('assignTable');
+const transTable = byId('transTable').querySelector('tbody'), expTable = byId('expTable').querySelector('tbody'), addExpenseBtn=byId('addExpenseBtn'), expDesc=byId('expDesc'), expAmount=byId('expAmount');
+const reportArea = byId('reportArea'), genReport = byId('genReport');
+const userTable = byId('userTable').querySelector('tbody'), quickUserName=byId('quickUserName'), quickUserMobile=byId('quickUserMobile'), quickCreateBtn=byId('quickCreateBtn');
+
+/* OTP */
+const otpIdInput=byId('otpId'), requestOtpBtn=byId('requestOtpBtn'), otpMessage=byId('otpMessage'), otpInput=byId('otpInput'), confirmOtpBtn=byId('confirmOtpBtn'), newPass=byId('newPass'), verifyOtpShowBtn=byId('verifyOtpShowBtn'), otpError=byId('otpError');
+
+/* profile/pwd helpers */
+let currentSessionUser = null;
+
+/* ---------- UI Navigation ---------- */
+function hideAllViews(){ [view_dashboard,view_parcels,view_create,view_assign,view_accounting,view_notifications,view_users,view_profile,view_delivery].forEach(hide) }
+function showView(view){ hideAllViews(); show(view); window.scrollTo(0,0) }
+
+/* nav event wiring */
+nav_dashboard.onclick = ()=>{ showView(view_dashboard); renderDashboard() }
+nav_parcels.onclick = ()=>{ showView(view_parcels); renderParcels() }
+nav_create.onclick = ()=>{ showView(view_create) }
+nav_assign.onclick = ()=>{ showView(view_assign); renderAssignTable() }
+nav_accounting.onclick = ()=>{ showView(view_accounting); renderAccounting() }
+nav_notifications.onclick = ()=>{ showView(view_notifications); renderNotifView() }
+nav_users.onclick = ()=>{ showView(view_users); renderUsers() }
+
+/* sidebar quick search */
+quickSearchBtn.onclick = ()=>{ const q=quickSearch.value.trim().toLowerCase(); if(!q) return renderParcels(); const results = getParcels().filter(p=>p.parcelId.toLowerCase().includes(q)||p.receiverName.toLowerCase().includes(q)); renderParcels(results) }
+quickResetBtn.onclick = ()=>{ quickSearch.value=''; renderParcels() }
+
+/* show login/register */
+showLoginBtn.onclick = ()=>{ show(loginSection); hide(registerSection); hide(otpSection); hide(otpVerifySection) }
+showRegisterBtn.onclick = ()=>{ hide(loginSection); show(registerSection); hide(otpSection); hide(otpVerifySection) }
+
+/* ---------- Auth: register / login / lockout / OTP ---------- */
+demoAdminBtn.onclick = ()=>{
+  const users = getUsers();
+  if (!users.find(u=>u.username==='admin')) {
+    users.push({id:'ADM001',username:'admin',name:'Administrator',mobile:'01700000001',email:'admin@example.com',addr:'HQ',nid:'',role:'Admin',password:'admin123',active:true,attempts:0,lockedUntil:null});
+    saveUsers(users);
+    toast('Demo admin created. username: admin / password: admin123');
+  } else toast('Demo admin exists');
+}
+
+registerBtn.onclick = ()=>{
+  registerError.style.display='none';
+  const username = regUser.value.trim(), pass1=regPass1.value, pass2=regPass2.value;
+  if (username.length<3){ registerError.innerText='Username min 3 chars'; registerError.style.display='block'; return; }
+  if (pass1.length<4 || pass1.length>16){ registerError.innerText='Password 4-16 chars'; registerError.style.display='block'; return; }
+  if (pass1!==pass2){ registerError.innerText='Passwords do not match'; registerError.style.display='block'; return; }
+  const users = getUsers();
+  if (users.find(u=>u.username.toLowerCase()===username.toLowerCase()||u.mobile===regMobile.value||u.email===regEmail.value)){ registerError.innerText='User with same username/mobile/email exists'; registerError.style.display='block'; return; }
+  const id = (regRole.value==='Admin')? ('ADM'+Math.floor(Math.random()*900+100)) : ('STF'+Math.floor(Math.random()*900+100));
+  users.push({id,username, name:regName.value||username, mobile:regMobile.value||'', email:regEmail.value||'', addr:regAddr.value||'', nid:regNID.value||'', role:regRole.value, password:pass1, active:true, attempts:0, lockedUntil:null, otp:null});
+  saveUsers(users);
+  toast('Account created. You are now logged in.');
+  loginUser(users[users.length-1].username);
+}
+
+function loginUser(username){
+  const user = getUsers().find(u=>u.username===username);
+  if (!user) return;
+  currentSessionUser = user;
+  localStorage.setItem('pmds_loggedIn', user.username);
+  showAppForUser(user.username);
+}
+
+/* login with lockout logic */
+loginBtn.onclick = ()=>{
+  loginError.style.display='none';
+  const id = loginId.value.trim(), pass = loginPass.value;
+  if (!id || !pass){ loginError.innerText='Enter credentials'; loginError.style.display='block'; return; }
+  const users = getUsers();
+  const user = users.find(u => (u.username.toLowerCase()===id.toLowerCase()||u.mobile===id||u.email===id.toLowerCase()) );
+  if (!user){ loginError.innerText='Invalid username'; loginError.style.display='block'; return; }
+
+  // check lock
+  if (user.lockedUntil && new Date(user.lockedUntil) > new Date()){
+    const diff = Math.ceil((new Date(user.lockedUntil)-new Date())/1000);
+    loginError.innerText = `Account locked. Try again in ${diff} sec`;
+    loginError.style.display='block'; return;
+  }
+
+  if (!user.active){ loginError.innerText='Account inactive'; loginError.style.display='block'; return; }
+
+  if (user.password === pass){
+    user.attempts = 0; user.lockedUntil = null; saveUsers(users);
+    loginUser(user.username);
+  } else {
+    user.attempts = (user.attempts||0) + 1;
+    if (user.attempts >= 3){
+      // lock for 2 minutes
+      user.lockedUntil = new Date(Date.now()+2*60*1000).toISOString();
+      user.attempts = 0;
+      loginError.innerText = 'Too many failed attempts. Account locked for 2 minutes.';
+    } else {
+      loginError.innerText = `Invalid password. Attempts left: ${3-user.attempts}`;
+    }
+    saveUsers(users);
+    loginError.style.display='block';
+  }
+}
+
+/* Forgot / OTP (simulated: OTP shown to user) */
+byId('forgotBtn').onclick = ()=>{
+  show(otpSection); hide(loginSection); hide(registerSection); show(otpVerifySection); otpMessage.style.display='none';
+}
+requestOtpBtn.onclick = ()=>{
+  const id = otpIdInput.value.trim();
+  if (!id){ otpMessage.innerText='Enter username/mobile/email'; otpMessage.style.display='block'; return; }
+  const users = getUsers();
+  const user = users.find(u => u.username.toLowerCase()===id.toLowerCase()||u.mobile===id||u.email.toLowerCase()===id.toLowerCase());
+  if (!user){ otpMessage.innerText='User not found'; otpMessage.style.display='block'; return; }
+  const code = Math.floor(100000 + Math.random()*900000).toString();
+  user.otp = {code, expires: new Date(Date.now()+5*60*1000).toISOString()};
+  saveUsers(users);
+  otpMessage.innerHTML = `OTP (simulated): <strong>${code}</strong> — expires in 5 minutes. Use it below to reset password.`;
+  otpMessage.style.display='block';
+}
+confirmOtpBtn.onclick = ()=>{
+  const code = otpInput.value.trim(), np=newPass.value;
+  if (!code || !np){ otpError.innerText='Enter OTP and new password'; otpError.style.display='block'; return; }
+  const users = getUsers();
+  const user = users.find(u=>u.otp && u.otp.code===code);
+  if (!user){ otpError.innerText='Invalid OTP'; otpError.style.display='block'; return; }
+  if (new Date() > new Date(user.otp.expires)){ otpError.innerText='OTP expired'; otpError.style.display='block'; return; }
+  user.password = np; user.otp = null; saveUsers(users);
+  otpError.style.display='none'; otpMessage.style.display='none'; alert('Password updated. Please login'); hide(otpSection); hide(otpVerifySection); show(loginSection);
+}
+
+/* Show app */
+function showAppForUser(username){
+  hide(authCard); show(appCard);
+  const user = getUsers().find(u=>u.username===username);
+  currentSessionUser = user;
+  currentUserDisplay.innerText = user.username + ' (' + user.name + ')';
+  currentRoleDisplay.innerText = user.role;
+  // show admin menu if admin
+  if (user.role==='Admin') show(nav_users); else hide(nav_users);
+  showView(view_dashboard); renderDashboard(); renderNotifications(); renderNotifCount();
+}
+
+/* logout */
+logoutBtn.onclick = ()=>{
+  localStorage.removeItem('pmds_loggedIn'); currentSessionUser = null;
+  show(authCard); hide(appCard); show(loginSection); hide(registerSection);
+  // clear login inputs
+  loginId.value=''; loginPass.value='';
+}
+
+/* auto login on load */
+(function initLogin(){
+  const logged = localStorage.getItem('pmds_loggedIn');
+  if (logged){
+    const u = getUsers().find(x=>x.username===logged);
+    if (u) { showAppForUser(u.username); return; }
+  }
+  show(authCard); show(loginSection); hide(appCard); hide(registerSection);
+})();
+
+/* ---------- Parcels logic ---------- */
+function calcDeliveryCost(type, weight){
+  // base cost per kg + type multipliers + flat fees
+  const basePerKg = 30; // example
+  let cost = Math.max(20, Math.ceil(basePerKg * (weight || 0.5)));
+  if (type==='Fragile') cost += 50;
+  if (type==='Urgent') cost += 80;
+  // add small service fee
+  cost += 15;
+  return Number(cost.toFixed(2));
+}
+
+/* create parcel */
+parcelForm.onsubmit = (e)=>{
+  e.preventDefault();
+  const parcels = getParcels();
+  const id = (byId('parcelId').value.trim()) || uid('P');
+  const obj = {
+    parcelId:id,
+    senderName:byId('senderName').value||'Unknown',
+    senderContact:byId('senderContact').value||'',
+    receiverName:byId('receiverName').value||'Unknown',
+    receiverContact:byId('receiverContact').value||'',
+    address:byId('address').value||'',
+    type:byId('parcelType').value,
+    weight: Number(byId('weight').value) || 0.5,
+    cost: calcDeliveryCost(byId('parcelType').value, Number(byId('weight').value)||0.5),
+    status:'Pending',
+    owner: currentSessionUser ? currentSessionUser.username : 'unknown',
+    assignedTo: null,
+    history: [{status:'Created',by:(currentSessionUser?currentSessionUser.username:'system'),at:nowISO(),reason:''}],
+    cod: Number(byId('codAmount').value) || 0,
+    deliveryAttempts:0,
+    signature:null,
+    createdAt: nowISO()
+  };
+  parcels.push(obj); saveParcels(parcels);
+  // transaction: if COD immediate? not yet collected
+  addNotification('system', obj.owner, `Parcel ${obj.parcelId} created by ${obj.owner}`, 'parcel_created');
+  toast('Parcel added: ' + obj.parcelId);
+  parcelForm.reset(); calcResult.value=''; renderParcels(); renderAssignTable(); renderDashboard();
+}
+
+/* calc cost */
+calcCostBtn.onclick = ()=>{
+  const type = byId('parcelType').value, weight = Number(byId('weight').value) || 0.5;
+  calcResult.value = calcDeliveryCost(type, weight);
+}
+
+/* render parcels (owner sees own only unless admin wants all) */
+function renderParcels(filtered=null){
+  const user = currentSessionUser;
+  const all = getParcels();
+  let list = filtered || (user.role==='Admin' ? all : all.filter(p=>p.owner===user.username || p.assignedTo===user.username));
+  parcelTable.innerHTML = '';
+  list.forEach(p=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${p.parcelId}</td>
+      <td>${p.receiverName}</td>
+      <td>${p.type}</td>
+      <td>${p.cost}${p.cod? ' (+COD '+p.cod+')':''}</td>
+      <td><span class="pill ${p.status==='Delivered'?'delivered':p.status==='In Transit'?'intransit':p.status==='Failed'?'failed':'pending'}">${p.status}</span></td>
+      <td>${p.assignedTo||'-'}</td>
+      <td>
+        <button class="small" onclick="viewParcel('${p.parcelId}')">View</button>
+        <button class="small btn-ghost" onclick="openDeliveryActions('${p.parcelId}')">Delivery</button>
+        ${currentSessionUser.role==='Admin'? `<button class="small btn-ghost" onclick="deleteParcel('${p.parcelId}')">Delete</button>` : ''}
+      </td>
+    `;
+    parcelTable.appendChild(tr);
+  });
+}
+
+/* view parcel details (simple alert for now or a modal) */
+window.viewParcel = (pid)=>{
+  const p = getParcels().find(x=>x.parcelId===pid);
+  if (!p) return;
+  let s = `Parcel: ${p.parcelId}\nTo: ${p.receiverName}\nAddress: ${p.address}\nType: ${p.type}\nWeight:${p.weight}kg\nCost: ${p.cost}\nCOD: ${p.cod}\nStatus: ${p.status}\nAssigned: ${p.assignedTo||'-'}\nHistory:\n`;
+  p.history.forEach(h=> s += `${h.at} — ${h.status} by ${h.by}${h.reason? ' ('+h.reason+')':''}\n`);
+  alert(s);
+}
+
+/* delete parcel (admin) */
+window.deleteParcel = (pid)=>{
+  if (!confirm('Delete parcel '+pid+'?')) return;
+  let arr = getParcels();
+  arr = arr.filter(p=>p.parcelId!==pid);
+  saveParcels(arr); renderParcels(); renderAssignTable(); renderDashboard();
+}
+
+/* ---------- Assign logic ---------- */
+function renderAssignTable(){
+  const user = currentSessionUser;
+  const parcels = getParcels().filter(p=>!p.assignedTo || p.status==='Pending');
+  assignTable.innerHTML='';
+  const staffs = getUsers().filter(u=>u.role==='Staff' && u.active);
+  parcels.forEach(p=>{
+    const tr = document.createElement('tr');
+    const selectId = 'assignSelect_'+p.parcelId;
+    tr.innerHTML = `<td>${p.parcelId}</td><td>${p.receiverName}</td><td>${p.type}</td><td>${p.assignedTo||'-'}</td>
+      <td>
+        <select id="${selectId}"><option value="">--select staff--</option>${staffs.map(s=>`<option value="${s.username}">${s.name} (${s.username})</option>`).join('')}</select>
+        <button class="small" onclick="assignTo('${p.parcelId}','${selectId}')">Assign</button>
+      </td>`;
+    assignTable.appendChild(tr);
+  });
+}
+
+window.assignTo = (pid, selectId)=>{
+  const sel = byId(selectId);
+  const who = sel.value;
+  if (!who) return alert('Choose staff');
+  const arr = getParcels();
+  const idx = arr.findIndex(x=>x.parcelId===pid);
+  arr[idx].assignedTo = who;
+  arr[idx].history.push({status:'Assigned',by:currentSessionUser.username,at:nowISO(),reason:`Assigned to ${who}`});
+  saveParcels(arr);
+  addNotification(currentSessionUser.username, who, `Parcel ${pid} assigned to you`, 'parcel_assigned');
+  renderAssignTable(); renderParcels(); renderDashboard();
+}
+
+/* ---------- Delivery actions (for staff/admin) ---------- */
+window.openDeliveryActions = (pid)=>{
+  const p = getParcels().find(x=>x.parcelId===pid);
+  if (!p) return;
+  show(view_delivery);
+  view_delivery.innerHTML = `<h2>Delivery Actions — ${pid}</h2>`;
+  const container = document.createElement('div');
+  // show status & history
+  const hist = document.createElement('div'); hist.className='card'; hist.innerHTML = `<h4>History</h4><pre style="font-size:13px">${p.history.map(h=>`${h.at} — ${h.status} by ${h.by}${h.reason?(' ('+h.reason+')'):''}`).join('\n')}</pre>`;
+  container.appendChild(hist);
+
+  // actions allowed
+  const actions = document.createElement('div'); actions.className='card';
+  // pickup
+  const pickupBtn = document.createElement('button'); pickupBtn.innerText='Mark Picked Up'; pickupBtn.onclick=()=>{ updateParcelStatus(pid,'In Transit','Picked up') };
+  const outBtn = document.createElement('button'); outBtn.innerText='Out for Delivery'; outBtn.className='btn-ghost'; outBtn.onclick=()=>{ updateParcelStatus(pid,'In Transit','Out for delivery') };
+  const deliverBtn = document.createElement('button'); deliverBtn.innerText='Mark Delivered (capture signature)'; deliverBtn.onclick=()=>{ captureSignature(pid) };
+  const failBtn = document.createElement('button'); failBtn.innerText='Mark Failed Delivery'; failBtn.className='btn-ghost small'; failBtn.onclick=()=>{ markFailed(pid) };
+  const codCollectBtn = document.createElement('button'); codCollectBtn.innerText='Collect COD (if any)'; codCollectBtn.className='small'; codCollectBtn.onclick=()=>collectCOD(pid);
+  actions.append(pickupBtn,outBtn,deliverBtn,failBtn,codCollectBtn);
+  container.appendChild(actions);
+  // attach to view_delivery
+  view_delivery.appendChild(container);
+}
+
+/* update status helper */
+function updateParcelStatus(pid, newStatus, reason=''){
+  const arr = getParcels(); const idx = arr.findIndex(x=>x.parcelId===pid);
+  if (idx===-1) return;
+  arr[idx].status = newStatus;
+  arr[idx].history.push({status:newStatus,by:currentSessionUser.username,at:nowISO(),reason});
+  saveParcels(arr);
+  addNotification(currentSessionUser.username, arr[idx].owner, `Parcel ${pid} status updated to ${newStatus}`, 'status_change');
+  renderParcels(); renderDashboard();
+}
+
+/* mark failed */
+function markFailed(pid){
+  const reason = prompt('Reason for failure (Customer unavailable / Wrong address / Refused / COD issue)');
+  if (!reason) return;
+  const arr = getParcels(); const idx = arr.findIndex(x=>x.parcelId===pid);
+  arr[idx].status = 'Failed';
+  arr[idx].deliveryAttempts = (arr[idx].deliveryAttempts||0) + 1;
+  arr[idx].history.push({status:'Failed',by:currentSessionUser.username,at:nowISO(),reason});
+  saveParcels(arr);
+  addNotification(currentSessionUser.username, arr[idx].owner, `Delivery failed for ${pid}: ${reason}`, 'delivery_failed');
+  renderParcels(); renderDashboard();
+}
+
+/* signature capture (simple drawing on canvas) */
+function captureSignature(pid){
+  const p = getParcels().find(x=>x.parcelId===pid);
+  if (!p) return;
+  const modal = document.createElement('div'); modal.className='card';
+  modal.innerHTML = `<h3>Capture Signature for ${pid}</h3><canvas id="sigCanvas" width=400 height=120></canvas>
+    <div style="display:flex;gap:8px"><button id="saveSig" class="small">Save</button><button id="clearSig" class="btn-ghost small">Clear</button></div>`;
+  view_delivery.appendChild(modal);
+  const c = modal.querySelector('#sigCanvas'), ctx = c.getContext('2d');
+  ctx.lineWidth = 2; ctx.strokeStyle = '#111';
+  let drawing=false;
+  const rect = c.getBoundingClientRect();
+  c.onmousedown = (e)=>{ drawing=true; ctx.beginPath(); ctx.moveTo(e.offsetX,e.offsetY) };
+  c.onmousemove = (e)=>{ if(drawing){ ctx.lineTo(e.offsetX,e.offsetY); ctx.stroke(); } };
+  c.onmouseup = ()=>{ drawing=false };
+  modal.querySelector('#clearSig').onclick = ()=>{ ctx.clearRect(0,0,c.width,c.height) };
+  modal.querySelector('#saveSig').onclick = ()=>{
+    const dataUrl = c.toDataURL();
+    const arr = getParcels(); const idx = arr.findIndex(x=>x.parcelId===pid);
+    arr[idx].status='Delivered';
+    arr[idx].signature = dataUrl;
+    arr[idx].history.push({status:'Delivered',by:currentSessionUser.username,at:nowISO(),reason:'Signature captured'});
+    saveParcels(arr);
+    addNotification(currentSessionUser.username, arr[idx].owner, `Parcel ${pid} delivered`, 'delivered');
+    renderParcels(); renderDashboard();
+    modal.remove();
+  };
+}
+
+/* ---------- COD workflow ---------- */
+function collectCOD(pid){
+  const p = getParcels().find(x=>x.parcelId===pid);
+  if (!p) return;
+  if (!p.cod || p.cod<=0) return alert('No COD for this parcel');
+  if (!confirm('Confirm you collected COD amount: '+p.cod)) return;
+  // mark transaction: staff collects
+  const tx = {id:uid('TX'), parcelId:pid, type:'COD_COLLECTED', amount:p.cod, date:nowISO(), by:currentSessionUser.username};
+  const txs = getTx(); txs.push(tx); saveTx(txs);
+  // mark parcel codCollected flag (we'll require staff submit money to admin)
+  p.codCollectedBy = currentSessionUser.username;
+  p.history.push({status:'COD Collected',by:currentSessionUser.username,at:nowISO(),reason:''});
+  saveParcels(getParcels().map(x=> x.parcelId===pid ? p : x ));
+  addNotification(currentSessionUser.username, p.owner, `COD ${p.cod} collected for ${pid}`, 'cod_collected');
+  renderParcels(); renderAccounting();
+}
+
+/* staff submit money to admin (simple modal via prompt) */
+function submitCODToAdmin(){
+  // staff chooses which transactions to submit; for simplicity, record an expense/transaction
+  alert('In this demo, staff should notify admin and admin marks COD as submitted in Transactions.');
+}
+
+/* ---------- Notifications ---------- */
+function addNotification(from, to, text, type='info'){
+  const n = {id:uid('N'), from, to, time:nowISO(), type, text, seen:false};
+  const arr = getNotifs(); arr.unshift(n); saveNotifs(arr); renderNotifications(); renderNotifCount();
+}
+function renderNotifications(){
+  const list = getNotifs();
+  notificationList.innerHTML = '';
+  list.slice(0,10).forEach(n=>{
+    const d = document.createElement('div'); d.className='card'; d.style.padding='8px';
+    d.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${n.type}</strong> — ${n.text}</div><div class="small-text">${new Date(n.time).toLocaleString()}</div></div>`;
+    notificationList.appendChild(d);
+  });
+}
+function renderNotifCount(){
+  const unseen = getNotifs().filter(n=>!n.seen && (n.to===currentSessionUser.username||n.to==='system' || n.to===null)).length;
+  notifCount.innerText = unseen ? `(${unseen})` : '';
+}
+markAllSeen.onclick = ()=>{
+  const arr = getNotifs().map(n=> ({...n,seen:true}) ); saveNotifs(arr); renderNotifCount(); renderNotifications();
+}
+function renderNotifView(){
+  const list = getNotifs();
+  notifView.innerHTML = '';
+  list.forEach(n=>{
+    const d = document.createElement('div'); d.className='card'; d.style.marginBottom='6px';
+    d.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${n.type}</strong><div class="small-text">${n.text}</div></div><div><div class="small-text">${new Date(n.time).toLocaleString()}</div><button class="btn-ghost small" onclick="markSeen('${n.id}')">${n.seen? 'Seen':'Mark seen'}</button></div></div>`;
+    notifView.appendChild(d);
+  });
+}
+function markSeen(id){
+  const arr = getNotifs(); const idx = arr.findIndex(n=>n.id===id); if (idx>-1){ arr[idx].seen = true; saveNotifs(arr); renderNotifView(); renderNotifCount(); }
+}
+
+/* ---------- Accounting (transactions & expenses & reports) ---------- */
+function renderAccounting(){
+  // transactions
+  const txs = getTx(); transTable.innerHTML = ''; txs.forEach(t=>{
+    const tr = document.createElement('tr'); tr.innerHTML = `<td>${t.id}</td><td>${t.parcelId||'-'}</td><td>${t.type}</td><td>${t.amount}</td><td>${new Date(t.date).toLocaleString()}</td>`; transTable.appendChild(tr);
+  });
+  // expenses
+  const exps = getExp(); expTable.innerHTML = ''; exps.forEach(e=>{
+    const tr = document.createElement('tr'); tr.innerHTML = `<td>${e.desc}</td><td>${e.amount}</td><td>${new Date(e.date).toLocaleString()}</td>`; expTable.appendChild(tr);
+  });
+}
+addExpenseBtn.onclick = ()=>{
+  const desc = expDesc.value.trim(), amt = Number(expAmount.value)||0;
+  if (!desc||amt<=0) return alert('Provide desc and amount');
+  const exps = getExp(); exps.push({desc,amount:amt,date:nowISO()}); saveExp(exps);
+  renderAccounting(); alert('Expense recorded');
+}
+
+/* generate simple report */
+genReport.onclick = ()=>{
+  const parcels = getParcels();
+  const total = parcels.length;
+  const delivered = parcels.filter(p=>p.status==='Delivered').length;
+  const pending = parcels.filter(p=>p.status==='Pending').length;
+  const failed = parcels.filter(p=>p.status==='Failed').length;
+  const codTotal = parcels.reduce((s,p)=>s+(p.cod||0),0);
+  const collected = getTx().filter(t=>t.type==='COD_COLLECTED').reduce((s,t)=>s+t.amount,0);
+  reportArea.innerText = `Total parcels: ${total}\nDelivered: ${delivered}\nPending: ${pending}\nFailed: ${failed}\nCOD total outstanding: ${codTotal}\nCOD collected: ${collected}`;
+}
+
+/* ---------- Users management ---------- */
+function renderUsers(){
+  const users = getUsers(); userTable.innerHTML=''; users.forEach(u=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${u.id}</td><td>${u.name}</td><td>${u.role}</td><td>${u.mobile||'-'}</td><td>${u.email||'-'}</td><td>${u.active? 'Yes':'No'}</td>
+      <td>
+        <button class="small" onclick="toggleUserActive('${u.username}')">${u.active? 'Deactivate':'Activate'}</button>
+        <button class="small btn-ghost" onclick="resetPassword('${u.username}')">Reset Pwd</button>
+      </td>`;
+    userTable.appendChild(tr);
+  });
+}
+window.toggleUserActive = (uname)=>{
+  const users = getUsers(); const u = users.find(x=>x.username===uname); if (!u) return;
+  u.active = !u.active; saveUsers(users); renderUsers();
+}
+window.resetPassword = (uname)=>{
+  const users = getUsers(); const u = users.find(x=>x.username===uname); if (!u) return;
+  const np = prompt('Enter new password for '+uname);
+  if (!np) return;
+  u.password = np; saveUsers(users); alert('Password reset');
+}
+
+/* quick create staff */
+quickCreateBtn.onclick = ()=>{
+  const name = quickUserName.value.trim(), mobile = quickUserMobile.value.trim();
+  if (!name) return alert('Name required');
+  const users = getUsers(); const id='STF'+Math.floor(Math.random()*900+100);
+  users.push({id,username:id.toLowerCase(),name,mobile,email:'',addr:'',nid:'',role:'Staff',password:'pass123',active:true,attempts:0,lockedUntil:null});
+  saveUsers(users); renderUsers(); alert('Staff created: username '+id.toLowerCase()+' password: pass123');
+}
+
+/* ---------- Dashboard ---------- */
+function renderDashboard(){
+  const parcels = getParcels();
+  const total = parcels.length;
+  const delivered = parcels.filter(p=>p.status==='Delivered').length;
+  const intransit = parcels.filter(p=>p.status==='In Transit').length;
+  const pending = parcels.filter(p=>p.status==='Pending').length;
+  dashCounts.innerText = `Total: ${total}\nDelivered: ${delivered}\nIn Transit: ${intransit}\nPending: ${pending}`;
+  const codTotal = parcels.reduce((s,p)=>s + (p.cod||0),0);
+  const codCollected = getTx().filter(t=>t.type==='COD_COLLECTED').reduce((s,t)=>s+t.amount,0);
+  dashCOD.innerText = `COD outstanding: ${codTotal - codCollected}\nCollected: ${codCollected}`;
+  dashTable.innerHTML = '';
+  parcels.slice(0,8).forEach(p=>{
+    const tr = document.createElement('tr'); tr.innerHTML = `<td>${p.parcelId}</td><td>${p.receiverName}</td><td>${p.status}</td><td>${p.assignedTo||'-'}</td>`; dashTable.appendChild(tr);
+  });
+}
+
+/* ---------- Search / Reset ---------- */
+searchBtn.onclick = ()=>{
+  const q = searchInput.value.trim().toLowerCase();
+  if (!q) return renderParcels();
+  const list = getParcels().filter(p=>p.parcelId.toLowerCase().includes(q) || p.receiverName.toLowerCase().includes(q));
+  renderParcels(list);
+}
+resetBtn.onclick = ()=>{ searchInput.value=''; renderParcels(); }
+
+/* ---------- Render Assign Table / Dashboard on load ---------- */
+function renderAssignTable(){ renderAssignTableInner(); }
+function renderAssignTableInner(){
+  const parcels = getParcels().filter(p=>!p.assignedTo && p.status==='Pending');
+  assignTable.innerHTML = '';
+  const staffs = getUsers().filter(u=>u.role==='Staff' && u.active);
+  parcels.forEach(p=>{
+    const tr = document.createElement('tr');
+    const selectHtml = `<select id="sel_${p.parcelId}"><option value="">--select--</option>` + staffs.map(s=>`<option value="${s.username}">${s.username} (${s.name})</option>`).join('') + `</select>`;
+    tr.innerHTML = `<td>${p.parcelId}</td><td>${p.receiverName}</td><td>${p.type}</td><td>${p.assignedTo||'-'}</td><td>${selectHtml} <button class="small" onclick="assignTo('${p.parcelId}','sel_${p.parcelId}')">Assign</button></td>`;
+    assignTable.appendChild(tr);
+  });
+}
+
+/* ---------- Notifications and misc render on start ---------- */
+function renderNotifications(){ renderNotifications(); } // placeholder to avoid linter
+
+/* ---------- initial view rendering ---------- */
+setTimeout(()=>{
+  // if logged in show dashboard otherwise auth view already shown
+  const logged = localStorage.getItem('pmds_loggedIn');
+  if (logged){
+    const u = getUsers().find(x=>x.username===logged);
+    if (u) showAppForUser(u.username);
+  } else { show(authCard); show(loginSection); hide(appCard); }
+},100);
+
+/* ---------- Profile editing ---------- */
+profileBtn.onclick = ()=>{ showView(view_profile); profileName.value = currentSessionUser.name; profileMobile.value = currentSessionUser.mobile || ''; profileEmail.value = currentSessionUser.email || ''; profileAddr.value = currentSessionUser.addr || ''; profileNID.value = currentSessionUser.nid || ''; profileRole.value = currentSessionUser.role; profileMsg.style.display='none'; }
+saveProfileBtn.onclick = ()=>{
+  const users = getUsers(); const u = users.find(x=>x.username===currentSessionUser.username);
+  // role edit: admin can change, staff can't
+  if (currentSessionUser.role !== 'Admin' && profileRole.value !== u.role){
+    profileMsg.innerText = 'You cannot change your role. Request admin.'; profileMsg.style.display='block'; return;
+  }
+  u.name = profileName.value; u.mobile = profileMobile.value; u.email = profileEmail.value; u.addr = profileAddr.value; u.nid = profileNID.value;
+  saveUsers(users); profileMsg.innerText='Profile saved'; profileMsg.style.display='block';
+  currentSessionUser = u; currentUserDisplay.innerText = u.username + ' ('+u.name+')';
+}
+changePassBtn.onclick = ()=>{
+  const np = prompt('Enter new password (4-16 chars)');
+  if (!np || np.length<4) return alert('Password too short');
+  const users = getUsers(); const u = users.find(x=>x.username===currentSessionUser.username); u.password = np; saveUsers(users); alert('Password changed');
+}
+
+/* ---------- Utility: render Parcles / accounting when switching views ---------- */
+nav_parcels.onclick(); // set default binding
+// ensure functions accessible globally for inline onclick in tables:
+window.assignTo = window.assignTo || window.assignTo;
+window.viewParcel = window.viewParcel || window.viewParcel;
+window.openDeliveryActions = window.openDeliveryActions || window.openDeliveryActions;
+window.deleteParcel = window.deleteParcel || window.deleteParcel;
+window.updateParcelStatus = window.updateParcelStatus || updateParcelStatus;
+window.collectCOD = window.collectCOD || collectCOD;
+window.markFailed = window.markFailed || markFailed;
+window.addNotification = addNotification;
+window.renderParcels = renderParcels;
+window.renderAssignTable = renderAssignTableInner;
+window.renderUsers = renderUsers;
+window.resetPassword = window.resetPassword;
+window.toggleUserActive = window.toggleUserActive;
+</script>
+</body>
+</html>
